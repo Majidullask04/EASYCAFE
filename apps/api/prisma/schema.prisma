@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum UserRole {
+  OWNER
+  MANAGER
+  CASHIER
+  KITCHEN_STAFF
+}
+enum FeeModel {
+  CUSTOMER_FACED
+  CAFE_FACED
+}
+enum OrderStatus {
+  NEW
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model Tenant {
+  id String @id @default(uuid())
+  name String
+  slug String @unique
+  createdAt DateTime @default(now())
+  outlets Outlet[]
+  users User[]
+  feeConfig FeeConfig?
+  menuItems MenuItem[]
+  orders Order[]
+}
+model Outlet {
+  id String @id @default(uuid())
+  tenantId String
+  name String
+  city String?
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  orders Order[]
+  @@index([tenantId])
+}
+model User {
+  id String @id @default(uuid())
+  tenantId String
+  phoneHash String @unique
+  displayName String
+  role UserRole
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  @@index([tenantId, role])
+}
+model FeeConfig {
+  id String @id @default(uuid())
+  tenantId String @unique
+  feeAmount Int @default(100)
+  feeModel FeeModel @default(CUSTOMER_FACED)
+  isActive Boolean @default(true)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+}
+model MenuItem {
+  id String @id @default(uuid())
+  tenantId String
+  name String
+  category String
+  price Int
+  isAvailable Boolean @default(true)
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  orderItems OrderItem[]
+  @@index([tenantId, category])
+}
+model Order {
+  id String @id @default(uuid())
+  orderNumber String
+  tenantId String
+  outletId String
+  subtotal Int
+  cafeFlowFee Int
+  feeModel FeeModel
+  total Int
+  status OrderStatus @default(NEW)
+  paymentStatus PaymentStatus @default(PENDING)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  outlet Outlet @relation(fields:[outletId], references:[id], onDelete:Restrict)
+  items OrderItem[]
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, outletId, createdAt])
+  @@index([tenantId, outletId, status])
+}
+model OrderItem {
+  id String @id @default(uuid())
+  orderId String
+  menuItemId String
+  quantity Int
+  unitPrice Int
+  order Order @relation(fields:[orderId], references:[id], onDelete:Cascade)
+  menuItem MenuItem @relation(fields:[menuItemId], references:[id], onDelete:Restrict)
+  @@index([orderId])
+}
