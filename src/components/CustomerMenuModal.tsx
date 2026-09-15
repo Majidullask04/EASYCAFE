@@ -52,13 +52,19 @@ export const CustomerMenuModal: React.FC<CustomerMenuModalProps> = ({
   const [chefNotes, setChefNotes] = useState('')
   const [activePlacedOrderId, setActivePlacedOrderId] = useState<string | null>(null)
 
-  const categories = ['ALL', 'Coffee', 'Beverages', 'Food', 'Bakery']
+  const categories = [
+    'ALL',
+    ...Array.from(new Set(menuItems.map((m) => m.category).filter(Boolean))),
+  ]
 
-  // Find active tracked order if exists
-  const trackedOrder = orders.find((o) => o.id === activePlacedOrderId)
+  // Find active tracked order if exists or active order on this table
+  const trackedOrder =
+    orders.find((o) => o.id === activePlacedOrderId) ||
+    (activePlacedOrderId
+      ? orders.find((o) => o.table === table && (o.status === 'New' || o.status === 'Preparing' || o.status === 'Ready'))
+      : null)
 
   const filteredItems = menuItems.filter((i) => {
-    if (!i.available) return false
     if (selectedCategory !== 'ALL' && i.category !== selectedCategory) return false
     if (vegOnly && !i.isVeg) return false
     if (
@@ -335,7 +341,11 @@ export const CustomerMenuModal: React.FC<CustomerMenuModalProps> = ({
                     </div>
 
                     <div className="cust-add-action">
-                      {inCart ? (
+                      {!dish.available ? (
+                        <span className="cust-soldout-pill" style={{ fontSize: '11px', color: '#ef4444', background: '#fee2e2', padding: '4px 8px', borderRadius: '6px', fontWeight: 600 }}>
+                          Sold Out
+                        </span>
+                      ) : inCart ? (
                         <div className="cust-qty-box">
                           <button onClick={() => updateQuantity(dish.id, -1)}>
                             <Minus size={13} />

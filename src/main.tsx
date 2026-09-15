@@ -34,12 +34,17 @@ import { SettingsPage } from './components/SettingsPage'
 import { PosOrderModal } from './components/PosOrderModal'
 import { CustomerMenuModal } from './components/CustomerMenuModal'
 import { KotReceiptModal } from './components/KotReceiptModal'
+import { CustomerStandalonePage } from './components/CustomerStandalonePage'
 
 function EasyCafeApp() {
   // Check URL parameters for direct table QR mode
   const urlParams = new URLSearchParams(window.location.search)
   const tableParam = urlParams.get('table')
   const modeParam = urlParams.get('mode')
+  const initialIsCustomer = Boolean(tableParam || modeParam === 'customer')
+
+  const [isCustomerMode, setIsCustomerMode] = useState<boolean>(initialIsCustomer)
+  const [customerTable, setCustomerTable] = useState<string>(tableParam || 'T01')
 
   // --- STATE INITIALIZATION WITH PERSISTENCE ---
   const [orders, setOrders] = useState<Order[]>(() => {
@@ -98,7 +103,7 @@ function EasyCafeApp() {
 
   // Navigation and Modal States
   const [page, setPage] = useState('Overview')
-  const [showCustomerModal, setShowCustomerModal] = useState(Boolean(tableParam || modeParam === 'customer'))
+  const [showCustomerModal, setShowCustomerModal] = useState(false)
   const [customerModalTable, setCustomerModalTable] = useState(tableParam || 'T04')
   const [showPosModal, setShowPosModal] = useState(false)
   const [printingOrder, setPrintingOrder] = useState<Order | null>(null)
@@ -134,6 +139,13 @@ function EasyCafeApp() {
             if (prev.some((o) => o.id === event.order.id)) return prev
             return [event.order, ...prev]
           })
+          setTables((prev) =>
+            prev.map((t) =>
+              t.name.toLowerCase() === event.order.table.toLowerCase()
+                ? { ...t, status: 'Occupied', activeOrderId: event.order.id, activeTotal: event.order.total }
+                : t
+            )
+          )
           if (settings.soundEnabled) {
             soundManager.playNewOrderChime()
           }
@@ -145,6 +157,15 @@ function EasyCafeApp() {
           setOrders((prev) =>
             prev.map((o) => (o.id === event.orderId ? { ...o, status: event.status } : o))
           )
+          if (event.status === 'Completed' || event.status === 'Cancelled') {
+            setTables((prev) =>
+              prev.map((t) =>
+                t.activeOrderId === event.orderId
+                  ? { ...t, status: 'Available', activeOrderId: undefined, activeTotal: undefined }
+                  : t
+              )
+            )
+          }
           if (settings.soundEnabled) {
             soundManager.playStatusAdvanceChime()
           }
@@ -194,6 +215,13 @@ function EasyCafeApp() {
           return ing
         })
       )
+      setTables((prev) =>
+        prev.map((t) =>
+          t.activeOrderId === order.id
+            ? { ...t, status: 'Available', activeOrderId: undefined, activeTotal: undefined }
+            : t
+        )
+      )
     }
 
     setOrders((prev) =>
@@ -210,6 +238,13 @@ function EasyCafeApp() {
   const handleCancelOrder = (orderId: string) => {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: 'Cancelled' } : o))
+    )
+    setTables((prev) =>
+      prev.map((t) =>
+        t.activeOrderId === orderId
+          ? { ...t, status: 'Available', activeOrderId: undefined, activeTotal: undefined }
+          : t
+      )
     )
     realTimeSync.broadcast({
       type: 'ORDER_STATUS_CHANGED',
@@ -294,6 +329,32 @@ function EasyCafeApp() {
 
   const newOrdersCount = orders.filter((o) => o.status === 'New').length
   const tableNames = tables.map((t) => t.name)
+
+  // Direct standalone customer QR ordering experience
+  if (isCustomerMode) {
+    return (
+      <CustomerStandalonePage
+        table={customerTable}
+        menuItems={menuItems}
+        tables={tableNames}
+        onPlaceOrder={handleCreateOrder}
+        orders={orders}
+        currency={settings.currency}
+        feeModel={settings.feeModel}
+        feeAmount={settings.feeAmount}
+        cafeName={settings.cafeName}
+        outletName={settings.outletName}
+        onSwitchToStaff={() => {
+          setIsCustomerMode(false)
+          try {
+            window.history.replaceState({}, '', window.location.pathname)
+          } catch {
+            // ignore
+          }
+        }}
+      />
+    )
+  }
 
   return (
     <div className="app-shell">
