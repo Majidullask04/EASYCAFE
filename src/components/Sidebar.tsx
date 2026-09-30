@@ -49,7 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <span className="brand-title">
             Easy<span>Cafe</span>
           </span>
-          <span className="brand-sub">OPERATING SYSTEM</span>
+          <span className="brand-sub">Operating System</span>
         </div>
         <small className="brand-badge">PRO</small>
       </div>

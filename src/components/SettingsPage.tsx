@@ -24,6 +24,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 }) => {
   const [formData, setFormData] = useState<AppSettings>(settings)
   const [savedSuccess, setSavedSuccess] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -166,20 +167,40 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
         <div className="settings-actions-bar">
           {savedSuccess && (
             <span className="save-success-tag">
-              <CheckCircle size={14} /> Settings saved & broadcasted in real time!
+              <CheckCircle size={14} /> Settings saved and synced in real time
             </span>
           )}
-          <button
-            type="button"
-            className="btn secondary"
-            onClick={() => {
-              if (confirm('Reset all demo data and reload standard dishes?')) {
-                onResetData()
-              }
-            }}
-          >
-            <RotateCcw size={15} /> Reset Demo Data
-          </button>
+          {confirmReset ? (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Reset demo data?</span>
+              <button
+                type="button"
+                className="btn primary"
+                style={{ background: '#dc2626', color: '#ffffff' }}
+                onClick={() => {
+                  setConfirmReset(false)
+                  onResetData()
+                }}
+              >
+                Yes, Reset
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => setConfirmReset(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => setConfirmReset(true)}
+            >
+              <RotateCcw size={15} /> Reset Demo Data
+            </button>
+          )}
 
           <button type="submit" className="btn primary glow">
             <Save size={16} /> Save Configuration

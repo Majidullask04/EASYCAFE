@@ -204,7 +204,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   <AlertCircle size={18} />
                 </div>
                 <div className="attention-info">
-                  <strong>{newOrders.length} New Order{newOrders.length > 1 ? 's' : ''} Received!</strong>
+                  <strong>{newOrders.length} new order{newOrders.length > 1 ? 's' : ''} received</strong>
                   <span>Waiting for kitchen acceptance ({newOrders.map((o) => o.table).join(', ')})</span>
                 </div>
                 <button className="action-link">Accept →</button>

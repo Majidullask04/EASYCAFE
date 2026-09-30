@@ -76,7 +76,14 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="main-header">
       <div className="header-titles">
         <div className="eyebrow">
-          <span>Tuesday, 08 September 2026</span>
+          <span>
+            {new Date().toLocaleDateString('en-US', {
+              weekday: 'long',
+              day: '2-digit',
+              month: 'long',
+              year: 'numeric',
+            })}
+          </span>
           <span className="eyebrow-badge">
             <span className="live-dot" /> Real-time sync active
           </span>

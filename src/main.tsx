@@ -149,7 +149,7 @@ function EasyCafeApp() {
           if (settings.soundEnabled) {
             soundManager.playNewOrderChime()
           }
-          setToastMessage(`🔔 New Order ${event.order.id} received for ${event.order.table}!`)
+          setToastMessage(`New order ${event.order.id} received for ${event.order.table}`)
           setTimeout(() => setToastMessage(null), 4500)
           break
 
@@ -414,17 +414,16 @@ function EasyCafeApp() {
           )}
 
           {page === 'POS' && (
-            <div className="pos-inline-container">
-              <PosOrderModal
-                menuItems={menuItems}
-                tables={tableNames}
-                onClose={() => setPage('Overview')}
-                onSubmitOrder={handleCreateOrder}
-                currency={settings.currency}
-                feeModel={settings.feeModel}
-                feeAmount={settings.feeAmount}
-              />
-            </div>
+            <PosOrderModal
+              menuItems={menuItems}
+              tables={tableNames}
+              onClose={() => setPage('Overview')}
+              onSubmitOrder={handleCreateOrder}
+              currency={settings.currency}
+              feeModel={settings.feeModel}
+              feeAmount={settings.feeAmount}
+              isInline={true}
+            />
           )}
 
           {page === 'Menu' && (
@@ -484,7 +483,8 @@ function EasyCafeApp() {
               rel="noreferrer"
               onClick={(e) => {
                 e.preventDefault()
-                alert('EasyCafe Operating System — Production Ready')
+                setToastMessage('EasyCafe Operating System · Production Ready')
+                setTimeout(() => setToastMessage(null), 3500)
               }}
             >
               EasyCafe Support
