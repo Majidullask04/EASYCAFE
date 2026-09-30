@@ -111,17 +111,40 @@ export const TablesQrPage: React.FC<TablesQrPageProps> = ({
   const isLocalhost =
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  
-  // Default to LAN IP if on localhost so physical phone cameras on same Wi-Fi can scan directly!
-  const defaultNetworkHost = isLocalhost ? 'http://10.19.248.45:5173' : detectedOrigin
-  const [hostMode, setHostMode] = useState<'network' | 'local' | 'custom'>(isLocalhost ? 'network' : 'local')
-  const [customHost, setCustomHost] = useState(defaultNetworkHost)
+
+  // Auto-detect the actual Wi-Fi LAN IP dynamically from the server
+  const [lanHost, setLanHost] = useState<string>(() => {
+    if (!isLocalhost && typeof window !== 'undefined') return window.location.origin
+    return 'http://10.27.46.45:5173'
+  })
+
+  useEffect(() => {
+    fetch('/api/network-ip')
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.url) {
+          setLanHost(data.url)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const [hostMode, setHostMode] = useState<'network' | 'local' | 'custom'>(
+    isLocalhost ? 'network' : 'local'
+  )
+  const [customHost, setCustomHost] = useState(lanHost)
+
+  useEffect(() => {
+    if (hostMode === 'network') {
+      setCustomHost(lanHost)
+    }
+  }, [lanHost, hostMode])
 
   const activeBaseUrl =
     hostMode === 'local'
       ? detectedOrigin
       : hostMode === 'network'
-      ? defaultNetworkHost
+      ? lanHost
       : customHost.trim() || detectedOrigin
 
   const qrUrl = selectedTable
@@ -354,7 +377,7 @@ export const TablesQrPage: React.FC<TablesQrPageProps> = ({
                   <Radio size={11} className="spin-slow" color="#f59e0b" />
                   <span>
                     {hostMode === 'network'
-                      ? 'Camera scannable by any mobile phone connected to your Wi-Fi'
+                      ? `Camera scannable by any phone on same Wi-Fi (${lanHost})`
                       : hostMode === 'local'
                       ? 'Direct URL for browser tabs on this machine'
                       : 'Using custom domain for remote table scanning'}

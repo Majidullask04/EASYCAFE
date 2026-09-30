@@ -130,6 +130,29 @@ function EasyCafeApp() {
     localStorage.setItem('easycafe_settings', JSON.stringify(settings))
   }, [settings])
 
+  // --- REAL-TIME SERVER STATE SYNC ON MOUNT ---
+  useEffect(() => {
+    realTimeSync.fetchServerState().then((serverState) => {
+      if (!serverState) return
+
+      if (serverState.orders && Array.isArray(serverState.orders) && serverState.orders.length > 0) {
+        setOrders(serverState.orders)
+      }
+      if (serverState.menuItems && Array.isArray(serverState.menuItems) && serverState.menuItems.length > 0) {
+        setMenuItems(serverState.menuItems)
+      }
+      if (serverState.tables && Array.isArray(serverState.tables) && serverState.tables.length > 0) {
+        setTables(serverState.tables)
+      }
+      if (serverState.ingredients && Array.isArray(serverState.ingredients) && serverState.ingredients.length > 0) {
+        setIngredients(serverState.ingredients)
+      }
+      if (serverState.settings && serverState.settings.cafeName) {
+        setSettings(serverState.settings)
+      }
+    })
+  }, [])
+
   // --- REAL-TIME EVENT SUBSCRIPTION ---
   useEffect(() => {
     const unsubscribe = realTimeSync.subscribe((event) => {
@@ -149,7 +172,7 @@ function EasyCafeApp() {
           if (settings.soundEnabled) {
             soundManager.playNewOrderChime()
           }
-          setToastMessage(`New order ${event.order.id} received for ${event.order.table}`)
+          setToastMessage(`🔔 New order ${event.order.id} received for ${event.order.table}`)
           setTimeout(() => setToastMessage(null), 4500)
           break
 
@@ -181,6 +204,16 @@ function EasyCafeApp() {
 
         case 'SETTINGS_UPDATED':
           setSettings(event.settings)
+          break
+
+        case 'STATE_RESET':
+          if (event.state) {
+            if (event.state.orders) setOrders(event.state.orders)
+            if (event.state.menuItems) setMenuItems(event.state.menuItems)
+            if (event.state.tables) setTables(event.state.tables)
+            if (event.state.ingredients) setIngredients(event.state.ingredients)
+            if (event.state.settings) setSettings(event.state.settings)
+          }
           break
       }
     })
@@ -316,7 +349,10 @@ function EasyCafeApp() {
   }
 
   // Reset to Demo Seed Data
-  const handleResetData = () => {
+  const handleResetData = async () => {
+    try {
+      await fetch('/api/sync/reset', { method: 'POST' })
+    } catch {}
     setOrders(initialOrders)
     setMenuItems(initialMenuItems)
     setIngredients(initialIngredients)
