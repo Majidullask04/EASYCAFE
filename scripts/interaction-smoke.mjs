@@ -40,13 +40,20 @@ await step('Menu: open dish editor drawer', async () => {
   await page.keyboard.press('Escape');
 });
 
-await step('Menu: toggle 86 on a dish', async () => {
-  await page.locator('button[role=switch]').first().click();
-  await page.waitForTimeout(900);
+await step('Menu: toggle 86 on a dish and restore it', async () => {
+  const firstToggle = page.locator('button[role=switch]').first();
+  await firstToggle.click();
+  await page.waitForTimeout(1200);
+  const afterFirst = await page.locator('button[role=switch]').first().getAttribute('aria-checked');
   const toast = await page.locator('text=86’d').count();
   const back = await page.locator('text=back on').count();
   if (!toast && !back) throw new Error('no confirmation toast');
-  await page.locator('button[role=switch]').first().click();
+  if (afterFirst === 'false') {
+    await page.locator('button[role=switch]').first().click();
+    await page.waitForTimeout(1200);
+  }
+  const restored = await page.locator('button[role=switch]').first().getAttribute('aria-checked');
+  if (restored !== 'true') throw new Error('dish left unavailable');
 });
 
 await step('Inventory: restock drawer', async () => {
