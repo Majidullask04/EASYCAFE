@@ -17,7 +17,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { priceOrder, PriceLineInput } from './fee.service';
 import { CreateOrderDto, ListOrdersQuery } from './orders.dto';
 
-const STATUS_FLOW: Record<OrderStatus, OrderStatus[]> = {
+export const STATUS_FLOW: Record<OrderStatus, OrderStatus[]> = {
   PENDING: [OrderStatus.ACCEPTED, OrderStatus.CANCELLED],
   ACCEPTED: [OrderStatus.PREPARING, OrderStatus.CANCELLED],
   PREPARING: [OrderStatus.READY, OrderStatus.CANCELLED],
@@ -25,6 +25,10 @@ const STATUS_FLOW: Record<OrderStatus, OrderStatus[]> = {
   SERVED: [],
   CANCELLED: [],
 };
+
+export function canTransition(from: OrderStatus, to: OrderStatus) {
+  return STATUS_FLOW[from].includes(to);
+}
 
 const TIMESTAMP_FIELD: Partial<Record<OrderStatus, keyof Prisma.OrderUpdateInput>> = {
   ACCEPTED: 'acceptedAt',
@@ -263,7 +267,7 @@ export class OrdersService {
 
     const allowed = STATUS_FLOW[order.status];
     if (order.status === status) return this.view(await this.getRaw(tenantId, id));
-    if (!allowed.includes(status)) {
+    if (!canTransition(order.status, status)) {
       throw new ForbiddenException(
         `Cannot move an order from ${order.status} to ${status} — allowed: ${allowed.join(', ') || 'none'}`,
       );
