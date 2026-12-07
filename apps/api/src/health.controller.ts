@@ -1,3 +1,11 @@
-import { Controller, Get } from '@nestjs/common'
+import { Controller, Get } from '@nestjs/common';
+import { Public } from './common/decorators/public.decorator';
+
 @Controller('health')
-export class HealthController { @Get() check() { return { status: 'ok', service: 'easycafe-api', timestamp: new Date().toISOString() } } }
+export class HealthController {
+  @Public()
+  @Get()
+  health() {
+    return { status: 'ok', service: 'easycafe-api', time: new Date().toISOString() };
+  }
+}

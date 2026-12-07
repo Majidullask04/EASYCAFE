@@ -1,14 +1,59 @@
 name: CI
+
 on: [push, pull_request]
+
 jobs:
   web:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: easycafe
+          POSTGRES_USER: easycafe
+          POSTGRES_PASSWORD: easycafe_dev_only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U easycafe -d easycafe"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DATABASE_URL: postgresql://easycafe:easycafe_dev_only@localhost:5432/easycafe?schema=public
+      JWT_SECRET: ci-only-access-secret-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-0123456789abcdef
+      NODE_ENV: test
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
-      - run: npm ci
-      - run: npm run build
-      - run: npm ci --prefix apps/api
-      - run: npm run prisma:generate --prefix apps/api
-      - run: npm run api:build
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install web dependencies
+        run: npm ci
+
+      - name: Typecheck web
+        run: npm run typecheck
+
+      - name: Build web
+        run: npm run build
+
+      - name: Install API dependencies
+        run: npm ci --prefix apps/api
+
+      - name: Generate Prisma client
+        run: npm run prisma:generate --prefix apps/api
+
+      - name: Apply migrations
+        run: npm run prisma:migrate:deploy --prefix apps/api
+
+      - name: Build API
+        run: npm run api:build
+
+      - name: API unit tests
+        run: npm run api:test

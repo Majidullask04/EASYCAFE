@@ -3,3 +3,13 @@ dist
 .DS_Store
 .env
 apps/api/.env
+apps/api/dist
+.easycafe_db.json
+tsconfig.app.tsbuildinfo
+*.tsbuildinfo
+coverage
+playwright-report
+test-results
+.artifacts/
+.hallmark/shots/
+.hallmark/before/
