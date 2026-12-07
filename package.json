@@ -1,28 +1,40 @@
 {
   "name": "easycafe-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",
     "build": "vite build",
     "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "api:dev": "npm --prefix apps/api run start:dev",
     "api:build": "npm --prefix apps/api run build",
-    "api:test": "npm --prefix apps/api run test"
+    "api:test": "npm --prefix apps/api run test",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "npm --prefix apps/api run prisma:migrate:deploy",
+    "db:seed": "npm --prefix apps/api run prisma:seed",
+    "verify": "npm run typecheck && npm run build && npm run api:build && npm run api:test"
   },
   "dependencies": {
-    "@types/qrcode": "^1.5.6",
-    "@vitejs/plugin-react": "latest",
-    "lucide-react": "latest",
-    "qrcode": "^1.5.4",
-    "react": "latest",
-    "react-dom": "latest",
-    "typescript": "latest",
-    "vite": "latest"
+    "@lucasmarkes/hairline": "^0.5.1",
+    "@tanstack/react-query": "5.108.6",
+    "lucide-react": "1.88.0",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.7"
   },
   "devDependencies": {
-    "@types/react": "latest",
-    "@types/react-dom": "latest"
+    "@tailwindcss/vite": "4.3.5",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "^1.58.0",
+    "puppeteer-core": "^24.12.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vite": "8.4.1"
   }
 }

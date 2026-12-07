@@ -1,28 +1,43 @@
+// EasyCafe production schema — multi-tenant QR ordering, POS & KDS.
+// Money is stored in paise (Int) so GST line maths never drifts.
+
 generator client {
   provider = "prisma-client-js"
 }
+
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
+  url      = env("DATABASE_URL")
 }
 
 enum UserRole {
   OWNER
   MANAGER
   CASHIER
-  KITCHEN_STAFF
+  KITCHEN
 }
-enum FeeModel {
-  CUSTOMER_FACED
-  CAFE_FACED
+
+enum Diet {
+  VEG
+  NON_VEG
+  EGG
 }
+
 enum OrderStatus {
-  NEW
+  PENDING
+  ACCEPTED
   PREPARING
   READY
-  COMPLETED
+  SERVED
   CANCELLED
 }
+
+enum OrderChannel {
+  QR
+  POS
+  TAKEAWAY
+}
+
 enum PaymentStatus {
   PENDING
   PAID
@@ -30,81 +45,326 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  RAZORPAY
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  BILL_REQUESTED
+}
+
+enum StockReason {
+  RESTOCK
+  WASTAGE
+  ORDER_DEDUCTION
+  CORRECTION
+}
+
 model Tenant {
-  id String @id @default(uuid())
-  name String
-  slug String @unique
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
   createdAt DateTime @default(now())
-  outlets Outlet[]
-  users User[]
-  feeConfig FeeConfig?
-  menuItems MenuItem[]
-  orders Order[]
+
+  settings    Settings?
+  users       User[]
+  categories  Category[]
+  menuItems   MenuItem[]
+  orders      Order[]
+  ingredients Ingredient[]
+  stockLogs   StockLog[]
+  tables      Table[]
+  customers   Customer[]
+  payments    Payment[]
+
+  @@index([slug])
 }
-model Outlet {
-  id String @id @default(uuid())
-  tenantId String
-  name String
-  city String?
-  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
-  orders Order[]
-  @@index([tenantId])
+
+model Settings {
+  id            String @id @default(uuid())
+  tenantId      String @unique
+  cafeName      String
+  legalName     String?
+  gstin         String?
+  fssai         String?
+  address       String?
+  city          String?
+  phone         String?
+  currency      String @default("INR")
+  invoicePrefix String @default("EC")
+  cgstRate      Int    @default(250) // basis points: 2.50%
+  sgstRate      Int    @default(250)
+  serviceFee    Int    @default(0) // paise
+  feeModel      String @default("CUSTOMER_FACED") // CUSTOMER_FACED | CAFE_FACED
+  kotHeader     String @default("EASYCAFE KITCHEN ORDER")
+  kotFooter     String @default("Thank you — please serve hot.")
+  openTime      String @default("08:00")
+  closeTime     String @default("23:00")
+  soundEnabled  Boolean @default(true)
+  razorpayKeyId String?
+  updatedAt     DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
+
 model User {
-  id String @id @default(uuid())
-  tenantId String
-  phoneHash String @unique
-  displayName String
-  role UserRole
-  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  id           String   @id @default(uuid())
+  tenantId     String
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         UserRole @default(CASHIER)
+  isActive     Boolean  @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders   Order[]        @relation("OrderCreatedBy")
+  sessions RefreshToken[]
+
   @@index([tenantId, role])
 }
-model FeeConfig {
-  id String @id @default(uuid())
-  tenantId String @unique
-  feeAmount Int @default(100)
-  feeModel FeeModel @default(CUSTOMER_FACED)
-  isActive Boolean @default(true)
-  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
+
+model Category {
+  id        String @id @default(uuid())
+  tenantId  String
+  name      String
+  sortOrder Int    @default(0)
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  MenuItem[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId, sortOrder])
+}
+
 model MenuItem {
-  id String @id @default(uuid())
-  tenantId String
-  name String
-  category String
-  price Int
-  isAvailable Boolean @default(true)
-  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
+  id           String  @id @default(uuid())
+  tenantId     String
+  categoryId   String
+  name         String
+  description  String?
+  price        Int
+  imageUrl     String?
+  diet         Diet    @default(VEG)
+  isAvailable  Boolean @default(true)
+  isBestseller Boolean @default(false)
+  spiceLevel   Int     @default(1) // 0 = none, 3 = hot
+  gstRate      Int     @default(500) // basis points
+  prepMinutes  Int     @default(8)
+  sortOrder    Int     @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant    Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category  Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  groups    ModifierGroup[]
   orderItems OrderItem[]
-  @@index([tenantId, category])
+  recipe    RecipeItem[]
+
+  @@index([tenantId, categoryId])
+  @@index([tenantId, isAvailable])
 }
-model Order {
-  id String @id @default(uuid())
-  orderNumber String
-  tenantId String
-  outletId String
-  subtotal Int
-  cafeFlowFee Int
-  feeModel FeeModel
-  total Int
-  status OrderStatus @default(NEW)
-  paymentStatus PaymentStatus @default(PENDING)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  tenant Tenant @relation(fields:[tenantId], references:[id], onDelete:Cascade)
-  outlet Outlet @relation(fields:[outletId], references:[id], onDelete:Restrict)
-  items OrderItem[]
-  @@unique([tenantId, orderNumber])
-  @@index([tenantId, outletId, createdAt])
-  @@index([tenantId, outletId, status])
-}
-model OrderItem {
-  id String @id @default(uuid())
-  orderId String
+
+model ModifierGroup {
+  id         String @id @default(uuid())
   menuItemId String
-  quantity Int
-  unitPrice Int
-  order Order @relation(fields:[orderId], references:[id], onDelete:Cascade)
-  menuItem MenuItem @relation(fields:[menuItemId], references:[id], onDelete:Restrict)
+  name       String
+  minSelect  Int    @default(0)
+  maxSelect  Int    @default(1)
+
+  menuItem MenuItem         @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  options  ModifierOption[]
+
+  @@index([menuItemId])
+}
+
+model ModifierOption {
+  id          String @id @default(uuid())
+  groupId     String
+  name        String
+  priceDelta  Int    @default(0)
+
+  group ModifierGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+}
+
+model Ingredient {
+  id         String  @id @default(uuid())
+  tenantId   String
+  name       String
+  unit       String  @default("g") // g | ml | pcs
+  stockQty   Float   @default(0)
+  parLevel   Float   @default(0)
+  costPerUnit Int    @default(0) // paise per unit
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant   Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipe   RecipeItem[]
+  stockLog StockLog[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model RecipeItem {
+  id           String  @id @default(uuid())
+  menuItemId   String
+  ingredientId String
+  qty          Float
+
+  menuItem   MenuItem   @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@unique([menuItemId, ingredientId])
+}
+
+model StockLog {
+  id           String      @id @default(uuid())
+  tenantId     String
+  ingredientId String
+  delta        Float
+  reason       StockReason
+  note         String?
+  userId       String?
+  createdAt    DateTime    @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  ingredient Ingredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([ingredientId, createdAt])
+}
+
+model Table {
+  id         String      @id @default(uuid())
+  tenantId   String
+  name       String
+  zone       String      @default("Main")
+  seats      Int         @default(4)
+  status     TableStatus @default(AVAILABLE)
+  token      String      @unique
+  activeOrderId String?
+  createdAt  DateTime    @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, name])
+  @@index([tenantId, status])
+}
+
+model Customer {
+  id            String   @id @default(uuid())
+  tenantId      String
+  name          String   @default("Guest")
+  phone         String
+  visits        Int      @default(0)
+  totalSpent    Int      @default(0)
+  loyaltyPoints Int      @default(0)
+  lastVisitAt   DateTime?
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, phone])
+  @@index([tenantId, lastVisitAt])
+}
+
+model Order {
+  id            String        @id @default(uuid())
+  tenantId      String
+  orderNumber   Int
+  channel       OrderChannel  @default(POS)
+  status        OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(PENDING)
+  paymentMethod PaymentMethod @default(CASH)
+
+  tableId     String?
+  tableName   String?
+  customerId  String?
+  customerName String?
+  customerPhone String?
+  createdById String?
+
+  subtotal  Int    @default(0)
+  discount  Int    @default(0)
+  cgst      Int    @default(0)
+  sgst      Int    @default(0)
+  serviceFee Int   @default(0)
+  total     Int    @default(0)
+
+  notes      String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  acceptedAt  DateTime?
+  preparingAt DateTime?
+  readyAt     DateTime?
+  servedAt    DateTime?
+  cancelledAt DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy User?    @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items    OrderItem[]
+  payments Payment[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, channel, createdAt])
+}
+
+model OrderItem {
+  id           String  @id @default(uuid())
+  orderId      String
+  menuItemId   String
+  nameSnapshot String
+  diet         Diet    @default(VEG)
+  quantity     Int
+  unitPrice    Int
+  lineTotal    Int
+  notes        String?
+  modifiers    Json?
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem MenuItem @relation(fields: [menuItemId], references: [id], onDelete: Restrict)
+
   @@index([orderId])
+}
+
+model Payment {
+  id              String        @id @default(uuid())
+  tenantId        String
+  orderId         String?
+  method          PaymentMethod @default(UPI)
+  status          PaymentStatus @default(PENDING)
+  amount          Int
+  providerOrderId String?
+  providerPaymentId String?
+  signature       String?
+  createdAt       DateTime      @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order  Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([providerOrderId])
 }
