@@ -59,7 +59,7 @@ function BrandMark() {
 }
 
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, tenant, logout, can } = useAuth();
+  const { user, tenant, settings, logout } = useAuth();
   const { data: orders } = useOrders();
   const [muted, setMuted] = useState(() => sound.isMuted());
 
@@ -74,13 +74,19 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     { label: 'Cafe', items: PAGES.slice(7) },
   ];
 
+  const locationLabel = settings?.city
+    ? settings.address
+      ? `${settings.address.split(',').slice(-1)[0].trim()} · ${settings.city}`
+      : settings.city
+    : tenant?.slug ?? 'Cafe workspace';
+
   return (
     <div className="flex h-full flex-col bg-espresso">
       <div className="flex items-center gap-2.5 border-b border-espresso-line px-4 py-4">
         <BrandMark />
         <div className="min-w-0">
           <p className="truncate text-[13px] font-bold text-white">{tenant?.name ?? 'EasyCafe'}</p>
-          <p className="truncate text-[11.5px] text-espresso-ink">Indiranagar · Bengaluru</p>
+          <p className="truncate text-[11.5px] text-espresso-ink">{locationLabel}</p>
         </div>
       </div>
 

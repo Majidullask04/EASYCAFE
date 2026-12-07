@@ -60,7 +60,7 @@ export function AuthLayout({
                     <p className="text-[12px] font-semibold text-white">{title}</p>
                     <p className="mt-0.5 text-[11.5px] leading-4 text-espresso-ink">{detail}</p>
                   </div>
-                  {index < 2 && <span className="self-center text-[#6e655d]" aria-hidden>›</span>}
+                  {index < 2 && <span className="self-center text-espresso-ink" aria-hidden>›</span>}
                 </div>
               ))}
             </div>

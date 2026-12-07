@@ -396,17 +396,7 @@ export class OrdersService {
   private async creditCustomer(tx: Prisma.TransactionClient, tenantId: string, order: Order) {
     if (!order.customerPhone) return;
 
-    const orderCount = await tx.order.count({
-      where: { tenantId, customerPhone: order.customerPhone, status: OrderStatus.SERVED },
-    });
-    if (orderCount > 1) {
-      const existing = await tx.customer.findUnique({
-        where: { tenantId_phone: { tenantId, phone: order.customerPhone } },
-      });
-      if (existing) return;
-    }
-
-    await tx.customer.upsert({
+    const customer = await tx.customer.upsert({
       where: { tenantId_phone: { tenantId, phone: order.customerPhone } },
       create: {
         tenantId,
@@ -425,5 +415,12 @@ export class OrdersService {
         lastVisitAt: new Date(),
       },
     });
+
+    if (!order.customerId) {
+      await tx.order.update({
+        where: { id: order.id },
+        data: { customerId: customer.id },
+      });
+    }
   }
 }
