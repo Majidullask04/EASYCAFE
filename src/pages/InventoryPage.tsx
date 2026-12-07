@@ -195,7 +195,7 @@ export function InventoryPage() {
                           }}
                           className="inline-flex h-8 items-center gap-1 rounded border border-line px-2 text-[11px] font-semibold text-ink-soft hover:border-emerald/40 hover:text-emerald"
                         >
-                          <Plus className="size-3" /> In
+                          <Plus className="size-3" /> Restock
                         </button>
                         <button
                           onClick={() => {
@@ -204,7 +204,7 @@ export function InventoryPage() {
                           }}
                           className="inline-flex h-8 items-center gap-1 rounded border border-line px-2 text-[11px] font-semibold text-ink-soft hover:border-crimson/40 hover:text-crimson"
                         >
-                          <Minus className="size-3" /> Out
+                          <Minus className="size-3" /> Wastage
                         </button>
                       </div>
                     </td>
